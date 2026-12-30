@@ -12,15 +12,18 @@
     return [[[1, 0, 0], [0, c, -s], [0, s, c]], [[c, 0, s], [0, 1, 0], [-s, 0, c]], [[c, -s, 0], [s, c, 0], [0, 0, 1]]][axis];
   }
   const parse = s => (s || '').trim().split(/\s+/).filter(Boolean);
-  const invMove = m => m.endsWith('2') ? m : m.endsWith("'") ? m[0] : m + "'";
+  const invMove = m => m.endsWith('2') ? m : m.endsWith("'") ? m.slice(0, -1) : m + "'";
+  const face = m => m.replace(/^\d/, '')[0];
   const invert = s => parse(s).reverse().map(invMove).join(' ');
-  function spec(move) { // {axis, side, deg}. side 0 = 큐브 전체
-    const f = move[0], n = move.endsWith('2') ? 2 : 1, inv = move.endsWith("'") ? -1 : 1;
+  // Rw = 바깥 두 줄, 3Rw = 바깥 세 줄, 2R = 안쪽 둘째 줄만. side 0 = 큐브 전체, deep = 함께 도는 줄 수
+  function spec(move) {
+    const f = face(move), k = +(move.match(/^\d/) || [0])[0], w = move.includes('w'), n = move.endsWith('2') ? 2 : 1, inv = move.endsWith("'") ? -1 : 1;
     if (f === 'y') return { axis: 1, side: 0, deg: -90 * n * inv };
     if (f === 'x') return { axis: 0, side: 0, deg: -90 * n * inv };
+    if (f === 'z') return { axis: 2, side: 0, deg: -90 * n * inv };
     if (!FACES[f]) throw new Error('모르는 기호: ' + move);
     const [axis, side, sg] = FACES[f];
-    return { axis, side, deg: 90 * sg * n * inv };
+    return { axis, side, deg: 90 * sg * n * inv, deep: k || (w ? 2 : 1), only: k > 0 && !w };
   }
   class Cube {
     constructor(n) {
@@ -29,7 +32,11 @@
       for (const x of r) for (const y of r) for (const z of r)
         if ([x, y, z].some(v => Math.abs(v) === n - 1)) this.cubies.push({ home: [x, y, z], pos: [x, y, z], m: ID });
     }
-    hits(c, s) { return s.side === 0 || c.pos[s.axis] === s.side * (this.n - 1); }
+    hits(c, s) {
+      if (s.side === 0) return true;
+      const v = c.pos[s.axis] * s.side, edge = this.n + 1 - 2 * s.deep;
+      return s.only ? v === edge : v >= edge;
+    }
     move(mv) {
       const s = spec(mv), r = rot(s.axis, s.deg);
       for (const c of this.cubies) if (this.hits(c, s)) { c.pos = mul(r, c.pos); c.m = mm(r, c.m); }
@@ -44,6 +51,6 @@
     }
     solved() { return Object.keys(COLORS).every(k => new Set(this.face(k.split(',').map(Number))).size === 1); }
   }
-  const api = { Cube, COLORS, parse, invert, spec, rot, mm, mul, tr };
+  const api = { Cube, COLORS, parse, face, invert, spec, rot, mm, mul, tr };
   if (typeof module !== 'undefined') module.exports = api; else root.Engine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

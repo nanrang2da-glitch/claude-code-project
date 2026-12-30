@@ -1,21 +1,22 @@
 {
-const { Cube, parse, invert } = Engine, { WORDS, FORMULAS, COURSES, SETUPS, expand } = Data, { View, top: topPic, iso } = Cube3D;
+const { Cube, parse, invert, face } = Engine, { WORDS, FORMULAS, COURSES, SETUPS, expand } = Data, { View, top: topPic, iso } = Cube3D;
 const $ = (s, e = document) => e.querySelector(s), main = $('#main');
 // 진도는 이 기기에만 저장
 let save = { done: {}, stars: {}, voice: false };
 try { save = { ...save, ...JSON.parse(localStorage.getItem('cube-chant') || '{}') }; } catch (e) {}
 const keep = () => { try { localStorage.setItem('cube-chant', JSON.stringify(save)); } catch (e) {} };
 
-const hand = m => m[0] === 'L' ? '왼손' : m[0] === 'R' ? '오른손' : m[0] === 'U' ? '윗줄' : m[0] === 'F' ? '앞면' : '큐브';
+const hand = m => ({ L: '왼손', R: '오른손', U: '윗줄', F: '앞면' })[face(m)] || '큐브';
 const A = { up: 'M12 21V5M5 11l7-7 7 7', left: 'M21 12H5M11 5l-7 7 7 7', cw: 'M19 8a8 8 0 1 0 1 6M20 3v6h-6', two: 'M21 7H6M10 3L6 7l4 4M21 17H6M10 13l-4 4 4 4' };
 function icon(m) {
-  let d = 'up', t = '';
-  if (m[0] === 'R' || m[0] === 'L') { if ((m[0] === 'R') === m.endsWith("'")) t = 'rotate(180 12 12)'; }
-  else if (m[0] === 'U' || m[0] === 'y') { d = m.endsWith('2') ? 'two' : 'left'; if (m.endsWith("'")) t = 'rotate(180 12 12)'; }
+  let d = 'up', t = ''; const f = face(m);
+  if (m === '2R2') { d = 'two'; t = 'rotate(90 12 12)'; }
+  else if (f === 'R' || f === 'L' || f === 'x') { if ((f !== 'L') === m.endsWith("'")) t = 'rotate(180 12 12)'; }
+  else if (f === 'U' || f === 'y') { d = m.endsWith('2') ? 'two' : 'left'; if (m.endsWith("'")) t = 'rotate(180 12 12)'; }
   else { d = 'cw'; if (m.endsWith("'")) t = 'matrix(-1 0 0 1 24 0)'; }
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${A[d]}" transform="${t}"/></svg>`;
 }
-const chip = (m, i, tag = 'span', cls = '') => `<${tag} class="w ${m[0]} ${cls}" data-i="${i}" ${tag === 'button' ? `data-m="${m}"` : ''}>${icon(m)}${WORDS[m]}<small>${hand(m)} ${m}</small></${tag}>`;
+const chip = (m, i, tag = 'span', cls = '') => `<${tag} class="w ${face(m)} ${cls}" data-i="${i}" ${tag === 'button' ? `data-m="${m}"` : ''}>${icon(m)}${WORDS[m]}<small>${hand(m)} ${m}</small></${tag}>`;
 function groups(alg) { // "[T1] y [T2]" → 이름 붙은 묶음
   const out = []; let i = 0;
   for (const t of alg.match(/\[\w+\]|\S+/g)) {
@@ -77,11 +78,11 @@ function startState({ n, alg, setup, base }) { return new Cube(n).run(base || ''
 
 /* 화면 */
 function home() {
-  const door = n => { const c = COURSES[n], d = c.steps.filter(s => save.done[s.id]).length; return `<a class="door" href="#c${n}">${iso(new Cube(n))}<div><h2>${c.name} 맞추기</h2><p>${n === 2 ? '여기서 시작하면 쉬워요' : '2×2에서 배운 구호를 또 써요'}</p><p class="soft">${c.steps.length}단계 중 ${d}단계 해냈어요</p><div class="bar"><i style="width:${d / c.steps.length * 100}%"></i></div></div></a>`; };
+  const door = n => { const c = COURSES[n], d = c.steps.filter(s => save.done[s.id]).length; return `<a class="door" href="#c${n}">${iso(new Cube(n))}<div><h2>${c.name} 맞추기</h2><p>${{ 2: '여기서 시작하면 쉬워요', 3: '2×2에서 배운 구호를 또 써요', 4: '모으고 짝지으면 3×3이 돼요', 5: '4×4 구호로 거의 다 풀려요' }[n]}</p><p class="soft">${c.steps.length}단계 중 ${d}단계 해냈어요</p><div class="bar"><i style="width:${d / c.steps.length * 100}%"></i></div></div></a>`; };
   main.innerHTML = `<section class="band hero"><div class="two"><div class="stack"><h1>말로 외우면<br>손이 기억해요</h1><p>“올려, 왼쪽, 내려, 오른쪽!” 이 네 박자가 첫 번째 공식이에요. 큐브를 들고 소리 내어 따라 해 보세요.</p><div class="row"><a class="btn" href="#c2">2×2부터 배우기</a><a class="btn line" href="#say-T1">첫 구호 외우기</a></div></div><div class="play" id="p"></div></div></section>
-  <section class="band"><div class="doors">${door(2)}${door(3)}</div></section>
+  <section class="band"><div class="doors">${[2, 3, 4, 5].map(door).join('')}</div></section>
   <section class="band" style="padding-top:0"><div class="stack"><h2>구호 읽는 법</h2><p>노란색을 위로 잡고, 내가 보는 면이 앞이에요. “왼쪽, 오른쪽”은 윗줄의 앞부분이 가는 쪽이에요. 작은 영어 글자는 유튜브나 책에 나오는 공식 기호예요.</p>
-  <div class="words">${[['R', '오른쪽 줄을 위로'], ["R'", '오른쪽 줄을 아래로'], ["L'", '왼손으로 왼쪽 줄을 위로'], ['L', '왼손으로 왼쪽 줄을 아래로'], ['U', '윗줄 앞부분을 왼쪽으로'], ["U'", '윗줄 앞부분을 오른쪽으로'], ['U2', '윗줄을 두 번'], ['F', '앞면을 시계 방향으로'], ["F'", '앞면을 시계 반대 방향으로'], ['F2', '앞면을 두 번'], ['y', '큐브를 통째로 왼쪽으로. 오른쪽 면이 앞으로 와요'], ["y'", '큐브를 통째로 오른쪽으로. 왼쪽 면이 앞으로 와요']].map(([m, t]) => `<div>${chip(m, 0)}<span>${t}</span></div>`).join('')}</div></div></section>`;
+  <div class="words">${[['R', '오른쪽 줄을 위로'], ["R'", '오른쪽 줄을 아래로'], ["L'", '왼손으로 왼쪽 줄을 위로'], ['L', '왼손으로 왼쪽 줄을 아래로'], ['U', '윗줄 앞부분을 왼쪽으로'], ["U'", '윗줄 앞부분을 오른쪽으로'], ['U2', '윗줄을 두 번'], ['F', '앞면을 시계 방향으로'], ["F'", '앞면을 시계 반대 방향으로'], ['F2', '앞면을 두 번'], ['y', '큐브를 통째로 왼쪽으로. 오른쪽 면이 앞으로 와요'], ["y'", '큐브를 통째로 오른쪽으로. 왼쪽 면이 앞으로 와요'], ['Rw', '4×4, 5×5에서 오른쪽 두 줄을 함께 위로'], ["Uw'", '4×4, 5×5에서 위의 두 줄을 함께 오른쪽으로'], ['2R2', '4×4에서 오른쪽 안쪽 줄만 두 번'], ["3Rw'", '5×5에서 오른쪽 세 줄을 함께 아래로'], ['x', '큐브를 통째로 위로 굴려요. 앞면이 위로 가요']].map(([m, t]) => `<div>${chip(m, 0)}<span>${t}</span></div>`).join('')}</div></div></section>`;
   new Player($('#p')).load({ n: 3, alg: '[T1]' });
 }
 function course(n, id) {
@@ -90,21 +91,24 @@ function course(n, id) {
   const s = c.steps[k], used = [...new Set(s.cases.flatMap(x => [...x.alg.matchAll(/\[(\w+)\]/g)].map(m => m[1])))];
   main.innerHTML = `<section class="band hero"><div class="stack"><nav class="steps" aria-label="${c.name} 단계">${c.steps.map((x, i) => `<a href="#${x.id}" class="${save.done[x.id] ? 'ok' : ''}" ${i === k ? 'aria-current="step"' : ''}>${i + 1}. ${x.t}</a>`).join('')}</nav><h1>${s.t}</h1><p>${s.goal}</p></div></section>
   <section class="band"><div class="stack"><ol>${s.how.map(h => `<li>${h}</li>`).join('')}</ol>
-  <h2>내 큐브는 어떤 모양?</h2><div class="cases">${s.cases.map((x, i) => { const st = startState({ n, alg: x.alg, setup: x.setup, base: s.base }); return `<button data-c="${i}" aria-pressed="false">${x.pic === 'top' ? topPic(st, s.mask) : iso(st, s.mask, x.left)}${x.t}</button>`; }).join('')}</div>
-  ${s.cases[0].pic === 'top' ? '<p class="soft">그림은 큐브를 위에서 본 모습이에요. 그림 아래쪽이 내 앞이고, 가장자리 띠는 옆면 색이에요. 회색은 아직 안 봐도 돼요.</p>' : '<p class="soft">회색은 아직 안 봐도 되는 곳이에요. 색 이름이 내 큐브와 달라도 모양이 같으면 괜찮아요.</p>'}
-  <h3 id="d" aria-live="polite"></h3><div class="play two" id="p"></div>
+  ${s.link ? '<div class="row"><a class="btn key" href="#b1">3×3 단계 보러 가기</a><a class="btn line" href="#say">구호 복습하기</a></div>' : `<h2>내 큐브는 어떤 모양?</h2><div class="cases">${s.cases.map((x, i) => { const st = startState({ n, alg: x.alg, setup: x.setup, base: s.base }); return `<button data-c="${i}" aria-pressed="false">${x.pic === 'top' ? topPic(st, s.mask) : x.pic === 'front' ? topPic(st.run('x'), s.mask) : iso(st, s.mask, x.left)}${x.t}</button>`; }).join('')}</div>
+  ${s.cases[0].pic === 'top' ? '<p class="soft">그림은 큐브를 위에서 본 모습이에요. 그림 아래쪽이 내 앞이고, 가장자리 띠는 옆면 색이에요. 회색은 아직 안 봐도 돼요.</p>' : s.cases[0].pic === 'front' ? '<p class="soft">그림은 큐브를 앞에서 똑바로 본 모습이에요. 왼쪽 띠는 왼쪽 면, 오른쪽 띠는 오른쪽 면의 색이에요.</p>' : '<p class="soft">회색은 아직 안 봐도 되는 곳이에요. 색 이름이 내 큐브와 달라도 모양이 같으면 괜찮아요.</p>'}
+  <h3 id="d" aria-live="polite"></h3><div class="play two" id="p"></div>`}
   ${used.length ? `<div class="row"><span>이 단계의 구호</span>${used.map(u => `<a class="btn line" href="#say-${u}">${FORMULAS[u].name} 외우기</a>`).join('')}</div>` : ''}
   <details class="help"><summary>잘 안 돼요</summary><p>${s.help}</p></details>
-  <div class="row"><button class="btn key" id="ok">${save.done[s.id] ? '해냈어요 취소' : '해냈어요!'}</button>${k ? `<a class="btn line" href="#${c.steps[k - 1].id}">앞 단계</a>` : ''}${c.steps[k + 1] ? `<a class="btn line" href="#${c.steps[k + 1].id}">다음 단계</a>` : n === 2 ? '<a class="btn line" href="#c3">3×3 도전하기</a>' : '<a class="btn line" href="#say">구호 모두 외우기</a>'}</div></div></section>`;
+  <div class="row"><button class="btn key" id="ok">${save.done[s.id] ? '해냈어요 취소' : '해냈어요!'}</button>${k ? `<a class="btn line" href="#${c.steps[k - 1].id}">앞 단계</a>` : ''}${c.steps[k + 1] ? `<a class="btn line" href="#${c.steps[k + 1].id}">다음 단계</a>` : n < 5 ? `<a class="btn line" href="#c${n + 1}">${COURSES[n + 1].name} 도전하기</a>` : '<a class="btn line" href="#say">구호 모두 외우기</a>'}</div></div></section>`;
+  if (!s.link) {
   const p = new Player($('#p'));
   const pick = i => { const x = s.cases[i]; main.querySelectorAll('[data-c]').forEach((b, j) => b.setAttribute('aria-pressed', i === j)); $('#d').textContent = x.d; p.load({ n, alg: x.alg, setup: x.setup, base: s.base, mask: s.mask, yaw: x.yaw || (x.left ? 32 : -32) }); };
   $('.cases').onclick = e => { const b = e.target.closest('[data-c]'); if (b) pick(+b.dataset.c); }; pick(0);
+  }
   $('#ok').onclick = () => { if (save.done[s.id]) delete save.done[s.id]; else save.done[s.id] = 1; keep(); const y = scrollY; course(n, s.id); scrollTo(0, y); $('#ok').focus({ preventScroll: true }); };
   const on = $('.steps [aria-current]'); $('.steps').scrollLeft = on.offsetLeft - 60;
 }
 function list() {
-  main.innerHTML = `<section class="band hero"><div class="stack"><h1>구호 6개면 끝!</h1><p>2×2는 오른손 기술, 왼손 기술, 오른손 휙휙, 두 손 기술 네 개면 맞춰요. 3×3은 두 개만 더 외우면 돼요.</p></div></section>
-  <section class="band"><div class="list">${Object.entries(FORMULAS).map(([k, f]) => `<a href="#say-${k}"><h3>${f.name}</h3><span>${lines(f.alg).join(', ')}<br><small class="soft">${expand(f.alg)} · ${f.use}</small></span>${stars(k)}</a>`).join('')}</div></section>`;
+  const rows = big => Object.entries(FORMULAS).filter(([, f]) => !!f.big === big).map(([k, f]) => `<a href="#say-${k}"><h3>${f.name}</h3><span>${lines(f.alg).join(', ')}<br><small class="soft">${expand(f.alg)} · ${f.use}</small></span>${stars(k)}</a>`).join('');
+  main.innerHTML = `<section class="band hero"><div class="stack"><h1>구호 6개면 3×3까지 끝!</h1><p>2×2는 오른손 기술, 왼손 기술, 오른손 휙휙, 두 손 기술 네 개면 맞춰요. 3×3은 두 개만 더 외우면 돼요.</p></div></section>
+  <section class="band"><div class="stack"><h2>2×2와 3×3 구호</h2><div class="list">${rows(false)}</div><h2>4×4와 5×5에서 더 쓰는 구호</h2><p>센터와 엣지를 모으는 구호 네 개를 먼저 외워요. 긴 구호는 특수 상황에서만 쓰니까 보면서 따라 해도 괜찮아요.</p><div class="list">${rows(true)}</div></div></section>`;
 }
 function train(k) {
   const f = FORMULAS[k], ms = parse(expand(f.alg)), says = lines(f.alg), LV = ['따라 말하기', '빈칸 채우기', '안 보고 하기'];
@@ -114,14 +118,14 @@ function train(k) {
     const z = $('#z');
     if (lv === 0) {
       z.innerHTML = `<div class="stack"><div class="play two" id="p"></div><div class="row"><span>큐브를 들고 세 번 소리 내어 말했나요?</span><button class="btn key" id="g">네, 빈칸 채우러 가요</button></div></div>`;
-      new Player($('#p')).load({ n: 3, alg: f.alg, yaw: f.yaw }); $('#g').onclick = () => { win(1); show(1); }; return;
+      new Player($('#p')).load({ n: f.n || 3, alg: f.alg, yaw: f.yaw }); $('#g').onclick = () => { win(1); show(1); }; return;
     }
     // 빈칸: 절반을 가린다. 안 보고: 모두 가린다
     const hide = ms.map((_, i) => i); if (lv === 1) { hide.sort(() => Math.random() - .5); hide.length = Math.ceil(ms.length / 2); }
-    const base = ['R', "R'", 'U', "U'"], pad = [...new Set([...(ms.some(m => m[0] === 'R') ? base : ["L'", 'L', 'U', "U'"]), ...ms])];
+    const base = ['R', "R'", 'U', "U'"], pad = [...new Set([...(ms.some(m => face(m) === 'R') ? base : ["L'", 'L', 'U', "U'"]), ...ms])];
     z.innerHTML = `<div class="play two"><div class="view" role="img" aria-label="3D 큐브"></div><div class="stack"><div class="chant">${ms.map((m, i) => hide.includes(i) ? `<span class="w blank" data-i="${i}">?</span>` : chip(m, i)).join('')}</div><p class="msg" id="m" role="status">다음에 할 말을 눌러요.</p><div class="pad">${pad.map(m => chip(m, 0, 'button')).join('')}</div><div class="row"><button class="btn line" id="hint">살짝 보기</button><button class="btn line" id="re">처음부터</button></div></div></div>`;
     const v = new View($('.view', z)), msg = $('#m'); let i = 0, miss = 0, busy = 0;
-    v.set(startState({ n: 3, alg: f.alg }), 'all'); v.look(f.yaw);
+    v.set(startState({ n: f.n || 3, alg: f.alg }), 'all'); v.look(f.yaw);
     const all = () => z.querySelectorAll('.chant .w');
     const skip = () => all().forEach((e, j) => { e.classList.toggle('now', j === i); e.classList.toggle('done', j < i); });
     skip();
@@ -142,7 +146,7 @@ function train(k) {
 }
 function route() {
   const h = location.hash.slice(1) || 'home', say_ = h.match(/^say-(\w+)$/); if (live) live.stop(); live = null;
-  const n = h[0] === 'a' || h === 'c2' ? 2 : h[0] === 'b' || h === 'c3' ? 3 : 0;
+  const n = +Object.keys(COURSES).find(k => h === 'c' + k || COURSES[k].steps.some(s => s.id === h)) || 0;
   if (say_ && FORMULAS[say_[1]]) train(say_[1]); else if (h === 'say') list(); else if (n) course(n, h); else home();
   document.querySelectorAll('header nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === (n ? '#c' + n : h.startsWith('say') ? '#say' : '')));
   scrollTo(0, 0);

@@ -3,21 +3,26 @@
   const { Cube, COLORS, parse, spec, rot, mm, mul, tr } = Engine;
   const HEX = { Y: '#ffd60a', W: '#ffffff', G: '#16a34a', B: '#1d5fd6', R: '#dc2626', O: '#fb7a12', x: '#7d828c' };
   // 단계마다 봐야 할 색만 남기고 나머지는 회색으로
-  const kind = h => h.filter(v => v).length;
+  // k: 1=센터 2=엣지 3=모서리, h: 원래 자리, e: 바깥 줄 좌표
+  const kind = (h, e) => h.filter(v => Math.abs(v) === e).length;
   const MASK = {
     all: () => 1,
-    low: h => h[1] < 0 || kind(h) === 1 && h[1] <= 0,
-    cross: h => kind(h) === 1 || kind(h) === 2 && h[1] < 0,
-    mid: h => h[1] <= 0 || kind(h) === 1,
-    ycross: (h, c) => h[1] <= 0 || kind(h) < 3 && c === 'Y',
-    yellow: (h, c) => h[1] <= 0 || c === 'Y',
-    corners: (h, c) => h[1] <= 0 || kind(h) === 3 || c === 'Y'
+    low: (k, h, e) => h[1] === -e || k === 1 && h[1] < e,
+    cross: (k, h, e) => k === 1 || k === 2 && h[1] === -e,
+    mid: (k, h, e) => h[1] < e || k === 1,
+    ycross: (k, h, e, c) => h[1] < e || k < 3 && c === 'Y',
+    yellow: (k, h, e, c) => h[1] < e || c === 'Y',
+    corners: (k, h, e, c) => h[1] < e || k === 3 || c === 'Y',
+    centers: k => k === 1,
+    pair: (k, h, e) => k === 1 || k === 2 && h[2] === e && Math.abs(h[0]) === e,
+    uf: (k, h, e) => k === 1 || k === 2 && h[2] === e && h[1] === e
   };
+  const tint = (n, q, c, mask) => HEX[MASK[mask || 'all'](kind(q.home, n - 1), q.home, n - 1, c) ? c : 'x'];
   const AX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   const paint = (cube, q, n, mask) => { // 현재 방향 n에 보이는 색
     const hn = mul(tr(q.m), n).map(v => v + 0), c = COLORS[hn.join()];
     const out = hn.some((v, i) => v && q.home[i] === v * (cube.n - 1));
-    return !out ? null : HEX[MASK[mask || 'all'](q.home, c) ? c : 'x'];
+    return !out ? null : tint(cube.n, q, c, mask);
   };
   const clone = c => { const d = new Cube(c.n); d.cubies = c.cubies.map(q => ({ ...q })); return d; };
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -45,7 +50,7 @@
         const e = document.createElement('div'); e.className = 'cubie';
         e.innerHTML = AX.map((a, i) => { // 조각 자신의 좌표에서 색칠
           const c = q.home.some((v, k) => a[k] && v === a[k] * (n - 1)) ? COLORS[a.join()] : null;
-          return `<i class="f${i}">${c ? `<b style="background:${HEX[MASK[this.mask](q.home, c) ? c : 'x']}"></b>` : ''}</i>`;
+          return `<i class="f${i}">${c ? `<b style="background:${tint(n, q, c, this.mask)}"></b>` : ''}</i>`;
         }).join('');
         return e;
       });

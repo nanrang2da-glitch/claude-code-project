@@ -63,8 +63,9 @@ function daisy(c) {
     if (!cs.some(x => both.some(t => { const d = clone(c).run(t + ' ' + x.alg); if (cnt(d) > k) { c.run(t + ' ' + x.alg); return 1; } }))) fail('데이지 모양');
   }
 }
-function solve3(s) {
-  const c = new Cube(3).run(s); daisy(c);
+const solve3 = s => finish(new Cube(3).run(s), log);
+function finish(c, log) { // c.big 이 있으면 4x4·5x5도 같이 돌린다
+  daisy(c);
   for (const y of y4) { c.run('y'); seek(c, Y4, d => d.color(P(3, 0, 1, 1), U) === 'W' && d.color(P(3, 0, 1, 1), F) === d.color(P(3, 0, 0, 1), F)) || fail('십자'); c.run('F2'); }
   corners(c);
   let g = 0; const [r, l] = COURSES[3].steps[3].cases.map(x => expand(x.alg));
@@ -76,17 +77,125 @@ function solve3(s) {
     else { seek(c, y4, d => !inPlace(d, d.at([2, 0, 2]))) || fail('가운데 꺼내기'); c.run(r); }
   }
   const up = d => [[0, -1], [-1, 0], [0, 1], [1, 0]].map(([x, z]) => +(d.color(P(3, x, 1, z), U) === 'Y')).join('');
-  const w = COURSES[3].steps[4].cases.map(x => expand(x.alg)), k = up(c);
+  const w = COURSES[3].steps[4].cases.map(x => expand(x.alg)), k0 = up(c);
+  if ([...k0].filter(v => v === '1').length % 2) { // 특수 상황 1
+    seek(c, y4, d => up(d)[2] === '0'); c.special(A('Q')); if ([...up(c)].filter(v => v === '1').length % 2) fail('특수 상황 1');
+  }
+  const k = up(c);
   if (k !== '1111') { if (k === '0000') c.run(w[2]); else if (seek(c, y4, d => up(d) === '0101')) c.run(w[0]); else { seek(c, y4, d => up(d) === '1100') || fail('ㄱ자'); c.run(w[1]); } }
   if (up(c) !== '1111') fail('노란 십자');
   yellow(c); twins(c);
   seek(c, Y4, d => d.color(P(3, 1, 1, 1), F) === d.color(P(3, 1, 0, 1), F)) || fail('윗줄 맞추기');
-  g = 0; const e = expand(COURSES[3].steps[7].cases[0].alg);
-  while (!c.solved()) { if (g++ > 2) fail('마지막 3번 초과'); seek(c, y4, d => d.color(P(3, 0, 1, -1), B) === d.color(P(3, 0, 0, -1), B)); c.run(e); }
+  g = 0; const e = expand(COURSES[3].steps[7].cases[0].alg); let none = 0;
+  const okFaces = d => y4.filter(y => { const q = clone(d).run(y); return q.color(P(3, 0, 1, -1), B) === q.color(P(3, 0, 0, -1), B); }).length;
+  while (!c.solved()) {
+    if (g++ > 5) fail('마지막 단계 초과'); const m = okFaces(c);
+    if (c.special && (m === 2 || m === 0 && none++)) { c.special(A('V')); none = 0; seek(c, Y4, d => d.color(P(3, 1, 1, 1), F) === d.color(P(3, 1, 0, 1), F)); continue; }
+    seek(c, y4, d => d.color(P(3, 0, 1, -1), B) === d.color(P(3, 0, 0, -1), B)); c.run(e);
+  }
+  if (!c.special && g > 3) fail('마지막 3번 초과');
   log[g] = (log[g] || 0) + 1;
 }
+
+/* 4x4, 5x5 */
+const AX = [U, D, F, B, R, L], ROT = ['', 'x', 'x2', "x'", 'z', "z'"].flatMap(a => y4.map(b => a + ' ' + b));
+const kind = (n, p) => p.filter(v => Math.abs(v) === n - 1).length, on = (n, p, N) => N.reduce((s, v, i) => s + v * p[i], 0) === n - 1;
+const cells = n => new Cube(n).cubies.map(q => q.pos), CELL = { 4: cells(4), 5: cells(5) };
+const cen = (c, N) => CELL[c.n].filter(p => kind(c.n, p) === 1 && on(c.n, p, N));
+// 점수: 5x5는 십자 칸을 모퉁이보다 먼저
+const score = (c, N, col) => cen(c, N).reduce((s, p) => s + (c.color(p, N) === col ? (p.includes(0) ? 10 : 1) : 0), 0);
+const full = n => n === 4 ? 4 : 54; // 5x5: 한가운데(10) + 십자 40 + 모퉁이 4
+const doneFace = (c, N) => { const s = new Set(cen(c, N).map(p => c.color(p, N))); return s.size === 1 && [...s][0]; };
+function center(c, col, done, hold) {
+  const [swap, one] = COURSES[4].steps[0].cases.map(x => expand(x.alg)), F4 = ['', 'F', 'F2', "F'"]; let g = 0;
+  hold(c) || fail('센터 잡기 ' + col);
+  const free = d => { const k = doneFace(d, F); return !(k && done.includes(k)); };
+  while (score(c, U, col) < full(c.n)) {
+    if (g++ > 40) fail('센터 ' + col); const s0 = score(c, U, col); let best = null, gain = 0;
+    for (const y of y4) { const b = clone(c).run(y); if (!free(b) || !score(b, F, col)) continue;
+      for (const u of Y4) for (const f of F4) for (const [a, w] of [[swap, 0], [one, .5]]) { const t = [y, u, f, a].join(' '), v = score(clone(c).run(t), U, col) - s0 - w; if (v > gain) { gain = v; best = t; } } }
+    if (best) { c.run(best); continue; }
+    // 바닥 면에 있으면 앞면으로 먼저 옮긴다
+    let ok = 0;
+    for (const y of y4) { if (ok) break; const b = clone(c).run(y + ' x2'); if (!free(b)) continue; const f0 = score(b, F, col);
+      for (const u of Y4) for (const f of F4) { const t = [u, f, swap].join(' '), d = clone(b).run(t); if (!ok && score(d, F, col) > f0 && (score(b, U, col) - score(d, U, col)) > 0) { c.run(y + ' x2 ' + t + ' x2'); ok = 1; } } }
+    if (!ok) fail('센터 막힘 ' + col);
+  }
+}
+const SIDE = { Y: U, W: D, G: F, B: B, O: R, R: L }, key = v => v.join();
+function centers(c) {
+  const mid = d => N => c.n === 5 ? d.color(N.map(v => v * 4), N) : null;
+  const done = [];
+  for (const col of 'WYGOBR') {
+    // 맞춰야 할 면을 위로: 이미 끝난 색과의 위치가 정답과 같은 방향을 고른다
+    const hold = d => { const r = ROT.filter(r => { const b = clone(d).run(r), std = ROT.find(q => { const s = new Cube(c.n).run(q); return s.color(cen(s, U)[0], U) === col && done.every(k => AX.some(N => doneFace(s, N) === k && doneFace(b, N) === k)); }); return std !== undefined && (c.n === 4 || mid(b)(U) === col); })[0]; if (r === undefined) return false; d.run(r); return true; };
+    center(c, col, done, hold); done.push(col);
+    for (const k of done) if (!AX.some(N => doneFace(c, N) === k)) fail('끝난 센터가 흩어짐 ' + k);
+  }
+}
+// 엣지 자리: 두 면으로 표시
+const slots = []; for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) if (key(AX[i]) !== key(AX[j].map(v => -v + 0))) slots.push([AX[i], AX[j]]);
+const eCells = (c, [M, N]) => CELL[c.n].filter(p => kind(c.n, p) === 2 && on(c.n, p, M) && on(c.n, p, N));
+const paired = (c, s) => new Set(eCells(c, s).map(p => c.color(p, s[0]) + c.color(p, s[1]))).size === 1;
+const nPaired = c => slots.filter(s => paired(c, s)).length;
+const FL = [F, L], FR = [F, R], at = (c, s, y) => { const p = eCells(c, s).find(p => p[1] === y); return c.color(p, s[0]) + c.color(p, s[1]); };
+const BRING = (() => { const T = ['U', 'D', 'B'].flatMap(m => [m, m + '2', m + "'"]), R3 = ['', 'R', 'R2', "R'"]; return [...R3, ...T.flatMap(a => R3.map(r => a + ' ' + r)), ...T.flatMap(a => T.filter(b => b[0] !== a[0]).flatMap(b => R3.map(r => a + ' ' + b + ' ' + r)))]; })();
+const flip2 = s => s[1] + s[0];
+function edges(c) {
+  const n = c.n, hi = n - 3, [pairA] = COURSES[4].steps[2].cases.map(x => expand(x.alg)), K = A('K'); let g = 0;
+  const bring = ok => { for (const t of BRING) { const d = clone(c).run(t); if (ok(d)) { c.run(t); return true; } } return false; };
+  while (nPaired(c) < 12) {
+    if (g++ > 60) fail('엣지'); const before = nPaired(c);
+    if (n === 4) {
+      seek(c, ROT, d => !paired(d, FL)) || fail('엣지 잡기'); const w = at(c, FL, 1);
+      bring(d => at(d, FR, 1) === w || flip2(at(d, FR, -1)) === w) || fail('짝 데려오기');
+      if (at(c, FR, 1) !== w) c.run(K);
+      if (at(c, FR, 1) !== w) fail('높이 맞추기'); c.run(pairA);
+      if (nPaired(c) <= before) fail('짝짓기'); continue;
+    }
+    if (before === 11) { seek(c, ROT, d => !paired(d, [U, F])); c.run(A('Q5')); if (nPaired(c) < 12) fail('마지막 엣지'); continue; }
+    if (!(c.now && !paired(c, FL))) seek(c, ROT, d => !paired(d, FL)); c.now = 1;
+    let k = 0;
+    while (!paired(c, FL)) { // 한 엣지를 끝까지
+      if (k++ > 8) fail('엣지 하나'); const m = at(c, FL, 0);
+      if (at(c, FL, hi) === m) { c.run('z2 y'); if (at(c, FL, -hi) !== at(c, FL, 0)) fail('뒤집어 잡기'); }
+      const w = at(c, FL, 0);
+      if (bring(d => at(d, FL, 0) === w && (at(d, FR, -hi) === w || flip2(at(d, FR, hi)) === w))) { if (at(c, FR, -hi) !== w) c.run(K); if (at(c, FR, -hi) !== w) fail('날개 높이'); c.run(pairA); if (at(c, FL, hi) !== w) fail('날개 붙이기'); }
+      else { if (nPaired(c) === 11) break; if (flip2(at(c, FL, -hi)) === w) c.run('z2 y'); bring(d => !paired(d, FR)) || fail('다른 엣지'); c.run(pairA); }
+    }
+    if (nPaired(c) < before) fail('다 된 엣지가 흩어짐');
+  }
+}
+function shrink(big) { // 큰 큐브를 3x3으로 읽기
+  const n = big.n, h = n % 2 ? 0 : 1, c = new Cube(3), RM = ROT.map(r => new Cube(3).run(r).at([2, 2, 2]) && new Cube(3).run(r).cubies[0].m);
+  const cols = q => AX.filter(N => on(3, q.home, N)), code = N => new Cube(3).color(N.map(v => v * 2), N);
+  c.cubies = new Cube(3).cubies.map(({ pos }) => {
+    const Ns = AX.filter(N => on(3, pos, N)), see = Ns.map(N => big.color(pos.map(v => v ? v / 2 * (n - 1) : h), N));
+    const hq = new Cube(3).cubies.find(q => cols(q).map(code).sort().join() === [...see].sort().join()) || fail('조각 읽기 ' + see);
+    const m = RM.find(m => Ns.every((N, i) => key(m.map(r => r[0] * N0(see[i])[0] + r[1] * N0(see[i])[1] + r[2] * N0(see[i])[2] + 0)) === key(N))) || fail('조각 방향');
+    return { home: hq.home, pos, m };
+  });
+  return c;
+}
+const N0 = col => SIDE[col];
+function solveBig(n, s) {
+  const big = new Cube(n).run(s); centers(big); edges(big);
+  for (const k of 'WYGOBR') if (!AX.some(N => doneFace(big, N) === k)) fail('엣지 뒤 센터');
+  seek(big, ROT, d => doneFace(d, U) === 'Y') || fail('노란색 위');
+  const c = shrink(big), run = c.run.bind(c);
+  c.run = a => { big.run(a); return run(a); };
+  c.special = a => { if (n === 5) fail('5x5에 특수 상황'); big.run(a); seek(big, ROT, d => doneFace(d, U) === 'Y'); c.cubies = shrink(big).cubies; special[a.startsWith('2R') ? 2 : 1]++; };
+  finish(c, logBig[n]); if (!big.solved()) fail('끝');
+}
+const special = { 1: 0, 2: 0 }, logBig = { 4: {}, 5: {} };
+const scrambleBig = n => { const f = ['R', 'L', 'U', 'D', 'F', 'B'], s = []; for (let i = 0; i < 70; i++) s.push(f[Math.random() * 6 | 0] + (Math.random() < .5 ? 'w' : '') + ['', "'", '2'][Math.random() * 3 | 0]); return s.join(' '); };
 Object.values(FORMULAS).forEach(f => parse(expand(f.alg)).forEach(m => WORDS[m] || fail('구호 없음 ' + m)));
 Object.values(COURSES).forEach(k => k.steps.forEach(s => s.cases.forEach(x => parse(expand(x.alg)).forEach(m => WORDS[m] || fail('구호 없음 ' + m)))));
-const N = +process.argv[2] || 500;
-for (let i = 0; i < N; i++) { const s = scramble(); for (const f of [solve2, solve3]) try { f(s); } catch (e) { console.error(f.name, e.message, s); process.exit(1); } }
-console.log(`2x2 ${N}개, 3x3 ${N}개 모두 성공. 마지막 단계 반복 횟수:`, log);
+// node test.js [개수] [2|3|4|5]
+const N = +process.argv[2] || 500, only = process.argv[3];
+const runs = { 2: solve2, 3: solve3, 4: s => solveBig(4, s), 5: s => solveBig(5, s) };
+for (const n of only ? [only] : [2, 3, 4, 5]) {
+  const k = n > 3 ? Math.ceil(N / 10) : N;
+  for (let i = 0; i < k; i++) { const s = n > 3 ? scrambleBig(+n) : scramble(); try { runs[n](s); } catch (e) { console.error(`${n}x${n} 실패:`, e.message, '\n', s); process.exit(1); } }
+  console.log(`${n}x${n} ${k}개 모두 성공`, n == 4 ? `(특수 상황 1: ${special[1]}번, 2: ${special[2]}번)` : '');
+}
