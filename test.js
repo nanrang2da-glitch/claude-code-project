@@ -189,8 +189,8 @@ function solveBig(n, s) {
 }
 const special = { 1: 0, 2: 0 }, logBig = { 4: {}, 5: {} };
 const scrambleBig = n => { const f = ['R', 'L', 'U', 'D', 'F', 'B'], s = []; for (let i = 0; i < 70; i++) s.push(f[Math.random() * 6 | 0] + (Math.random() < .5 ? 'w' : '') + ['', "'", '2'][Math.random() * 3 | 0]); return s.join(' '); };
-Object.values(FORMULAS).forEach(f => parse(expand(f.alg)).forEach(m => WORDS[m] || fail('구호 없음 ' + m)));
-Object.values(COURSES).forEach(k => k.steps.forEach(s => s.cases.forEach(x => parse(expand(x.alg)).forEach(m => WORDS[m] || fail('구호 없음 ' + m)))));
+Object.values(FORMULAS).forEach(f => parse(expand(f.alg)).forEach(m => WORDS[m] || fail('공식 말 없음 ' + m)));
+Object.values(COURSES).forEach(k => k.steps.forEach(s => s.cases.forEach(x => parse(expand(x.alg)).forEach(m => WORDS[m] || fail('공식 말 없음 ' + m)))));
 // node test.js [개수] [2|3|4|5]
 const N = +process.argv[2] || 500, only = process.argv[3];
 const runs = { 2: solve2, 3: solve3, 4: s => solveBig(4, s), 5: s => solveBig(5, s) };
