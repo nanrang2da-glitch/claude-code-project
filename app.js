@@ -101,7 +101,8 @@ function course(n, id) {
   <h3 id="d" aria-live="polite"></h3><div class="play two" id="p"></div>`}
   ${used.length ? `<div class="row"><span>이 단계의 공식</span>${used.map(u => `<a class="btn line" href="#say-${u}">${FORMULAS[u].name} 외우기</a>`).join('')}</div>` : ''}
   <details class="help"><summary>잘 안 돼요</summary><p>${s.help}</p></details>
-  <div class="row"><button class="btn key" id="ok">${save.done[s.id] ? '해냈어요 취소' : '해냈어요'}</button>${k ? `<a class="btn line" href="#${c.steps[k - 1].id}">앞 단계</a>` : ''}${c.steps[k + 1] ? `<a class="btn line" href="#${c.steps[k + 1].id}">다음 단계</a>` : after ? `<a class="btn line" href="#c${after}">${COURSES[after].name} 도전하기</a>` : '<a class="btn line" href="#say">공식 모두 외우기</a>'}</div></div></section>`;
+  <p class="soft" id="at">지금은 ${c.name} ${k + 1}단계, ${s.t}</p>
+  <div class="row" id="go"><button class="btn key" id="ok">${save.done[s.id] ? '해냈어요 취소' : '해냈어요'}</button>${k ? `<a class="btn line" href="#${c.steps[k - 1].id}">앞 단계</a>` : ''}${c.steps[k + 1] ? `<a class="btn line" href="#${c.steps[k + 1].id}">다음 단계</a>` : after ? `<a class="btn line" href="#c${after}">${COURSES[after].name} 도전하기</a>` : '<a class="btn line" href="#say">공식 모두 외우기</a>'}</div></div></section>`;
   if (!s.link) {
   const p = new Player($('#p'));
   const pick = i => { const x = s.cases[i]; main.querySelectorAll('[data-c]').forEach((b, j) => b.setAttribute('aria-pressed', i === j)); $('#d').textContent = x.d; p.load({ n, alg: x.alg, setup: x.setup, base: x.base || s.base, mask: s.mask, yaw: n === 'p' ? 0 : n === 's' || n === 'm' ? x.yaw || -20 : x.yaw || (x.left ? 32 : -32) }); };
@@ -149,13 +150,17 @@ function train(k) {
   $('.seg').onclick = e => { const b = e.target.closest('[data-l]'); if (b) show(+b.dataset.l); };
   show(0);
 }
+let was = 0, spot = null; // 바로 앞 화면의 종류, 누른 버튼 줄의 화면 높이
+main.addEventListener('click', e => { spot = e.target.closest('#go a') ? $('#go').getBoundingClientRect().top : null; });
 function route() {
   const h = location.hash.slice(1) || 'home', say_ = h.match(/^say-(\w+)$/); if (live) live.stop(); live = null;
   const key = Object.keys(COURSES).find(k => h === 'c' + k || COURSES[k].steps.some(s => s.id === h)), n = isNaN(key || 0) ? key : +key || 0;
   document.body.dataset.c = n;
   if (say_ && FORMULAS[say_[1]]) train(say_[1]); else if (h === 'say') list(); else if (n) course(n, h); else home();
   document.querySelectorAll('header nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === (n ? '#c' + n : h.startsWith('say') ? '#say' : '')));
-  scrollTo(0, 0);
+  // 같은 큐브 안에서 단계만 옮기면 보던 자리를 지킨다
+  if (n && n === was) { if (spot !== null) scrollBy(0, $('#go').getBoundingClientRect().top - spot); } else scrollTo(0, 0);
+  was = n; spot = null;
 }
 addEventListener('hashchange', route); route();
 // 홈 화면 앱: 인터넷 없이도 열리게
