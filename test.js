@@ -191,11 +191,37 @@ const special = { 1: 0, 2: 0 }, logBig = { 4: {}, 5: {} };
 const scrambleBig = n => { const f = ['R', 'L', 'U', 'D', 'F', 'B'], s = []; for (let i = 0; i < 70; i++) s.push(f[Math.random() * 6 | 0] + (Math.random() < .5 ? 'w' : '') + ['', "'", '2'][Math.random() * 3 | 0]); return s.join(' '); };
 Object.values(FORMULAS).forEach(f => parse(expand(f.alg)).forEach(m => WORDS[m] || fail('공식 말 없음 ' + m)));
 Object.values(COURSES).forEach(k => k.steps.forEach(s => s.cases.forEach(x => parse(expand(x.alg)).forEach(m => WORDS[m] || fail('공식 말 없음 ' + m)))));
-// node test.js [개수] [2|3|4|5]
+/* 피라밍크스 */
+const { Pyra, info, HOME } = require('./pyra.js');
+function solveP(s) {
+  const c = new Pyra().run(s), T3 = ['', 'U', "U'"], y3 = ['', 'y', "y'"];
+  const at = (col, kind, v) => info.findIndex((x, i) => HOME[i][0] === col && x.k === kind && x.v === v); // 면, 종류, 자리
+  const see = (d, ...a) => d.colors()[at(...a)], cp = d => { const e = new Pyra(); e.cubies = d.cubies.map(q => ({ ...q })); return e; };
+  const pick = (ts, ok) => { for (const t of ts) { const d = cp(c).run(t); if (ok(d)) { c.run(t); return true; } } return false; };
+  const cs = i => COURSES.p.steps[i].cases.map(x => expand(x.alg));
+  for (const v of 'ULRB') pick(['', v.toLowerCase(), v.toLowerCase() + "'"], d => { const k = d.colors(); return info.every((x, i) => x.k !== 't' || x.v !== v || k[i] === k[at(HOME[i][0], 'c', v)]); }) || fail('꼭지');
+  for (const v of 'LRB') pick(['', v, v + "'"], d => see(d, 'Y', 'c', v) === 'Y') || fail('바닥 꼭짓점');
+  const lowOK = d => see(d, 'G', 'e', 'LR') === see(d, 'G', 'c', 'R') && see(d, 'Y', 'e', 'LR') === 'Y'; let g = 0;
+  while (y3.some(y => !lowOK(cp(c).run(y)))) {
+    if (g++ > 8) fail('바닥 엣지'); const front = d => see(d, 'G', 'c', 'R'), [r, l] = cs(2), ways = y3.flatMap(y => T3.map(u => y + ' ' + u));
+    if (pick(ways, d => see(d, 'G', 'e', 'LU') === front(d) && see(d, 'R', 'e', 'LU') === 'Y')) c.run(r);
+    else if (pick(ways, d => see(d, 'G', 'e', 'RU') === front(d) && see(d, 'B', 'e', 'RU') === 'Y')) c.run(l);
+    else { pick(y3, d => !lowOK(d)); c.run(r); continue; }
+    if (!lowOK(c)) fail('바닥 엣지 넣기');
+  }
+  pick(T3, d => see(d, 'G', 'c', 'U') === see(d, 'G', 'c', 'R')) || fail('위 꼭짓점');
+  const place = d => [see(d, 'G', 'e', 'LU'), see(d, 'R', 'e', 'LU')].sort().join() === [see(d, 'G', 'c', 'L'), see(d, 'R', 'c', 'L')].sort().join();
+  g = 0; while (!place(c)) { if (g++ > 1) fail('삼각 돌리기 2번 초과'); c.run(cs(3)[0]); }
+  if (!c.solved()) { pick(y3, d => see(d, 'B', 'e', 'BU') === see(d, 'B', 'c', 'U')) || fail('뒤집힌 수'); c.run(cs(4)[0]); }
+  if (!c.solved()) fail('끝');
+}
+const scrambleP = () => Array.from({ length: 30 }, () => 'ULRBulrb'[Math.random() * 8 | 0] + (Math.random() < .5 ? "'" : '')).join(' ');
+
+// node test.js [개수] [2|3|4|5|p]
 const N = +process.argv[2] || 500, only = process.argv[3];
-const runs = { 2: solve2, 3: solve3, 4: s => solveBig(4, s), 5: s => solveBig(5, s) };
-for (const n of only ? [only] : [2, 3, 4, 5]) {
+const runs = { 2: solve2, 3: solve3, 4: s => solveBig(4, s), 5: s => solveBig(5, s), p: solveP };
+for (const n of only ? [only] : [2, 3, 4, 5, 'p']) {
   const k = n > 3 ? Math.ceil(N / 10) : N;
-  for (let i = 0; i < k; i++) { const s = n > 3 ? scrambleBig(+n) : scramble(); try { runs[n](s); } catch (e) { console.error(`${n}x${n} 실패:`, e.message, '\n', s); process.exit(1); } }
-  console.log(`${n}x${n} ${k}개 모두 성공`, n == 4 ? `(특수 상황 1: ${special[1]}번, 2: ${special[2]}번)` : '');
+  for (let i = 0; i < k; i++) { const s = n === 'p' ? scrambleP() : n > 3 ? scrambleBig(+n) : scramble(); try { runs[n](s); } catch (e) { console.error(`${n === 'p' ? '피라밍크스' : n + 'x' + n} 실패:`, e.message, '\n', s); process.exit(1); } }
+  console.log(`${n === 'p' ? '피라밍크스' : n + 'x' + n} ${k}개 모두 성공`, n == 4 ? `(특수 상황 1: ${special[1]}번, 2: ${special[2]}번)` : '');
 }

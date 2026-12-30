@@ -1,6 +1,6 @@
 /* 오프라인용. 인터넷이 되면 항상 새 파일을 받고, 안 되면 저장해 둔 파일을 쓴다. */
 const NAME = 'cube-v1';
-const FILES = ['./', 'index.html', 'style.css', 'engine.js', 'data.js', 'cube3d.js', 'app.js', 'manifest.json', 'fonts/jua.woff2', 'icons/180.png', 'icons/192.png', 'icons/512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'engine.js', 'data.js', 'cube3d.js', 'pyra.js', 'pyra3d.js', 'app.js', 'manifest.json', 'fonts/jua.woff2', 'icons/180.png', 'icons/192.png', 'icons/512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('cube-') && k !== NAME).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
