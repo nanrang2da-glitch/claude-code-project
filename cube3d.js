@@ -1,7 +1,7 @@
 /* CSS 3D 큐브와 작은 그림. 라이브러리 없이 동작한다. */
 (function () {
   const { Cube, COLORS, parse, spec, rot, mm, mul, tr } = Engine;
-  const HEX = { Y: '#ffd93b', W: '#ffffff', G: '#2bb673', B: '#2f7de1', R: '#e23b4e', O: '#ff8a2b', x: '#a3adc2' };
+  const HEX = { Y: '#ffd60a', W: '#ffffff', G: '#16a34a', B: '#1d5fd6', R: '#dc2626', O: '#fb7a12', x: '#7d828c' };
   // 단계마다 봐야 할 색만 남기고 나머지는 회색으로
   // k: 1=센터 2=엣지 3=모서리, h: 원래 자리, e: 바깥 줄 좌표
   const kind = (h, e) => h.filter(v => Math.abs(v) === e).length;
@@ -77,13 +77,13 @@
     }
   }
 
-  const poly = (pts, c) => `<polygon points="${pts.map(p => p.map(v => v.toFixed(1)).join()).join(' ')}" fill="${c}" stroke="#2a3553" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const poly = (pts, c) => `<polygon points="${pts.map(p => p.map(v => v.toFixed(1)).join()).join(' ')}" fill="${c}" stroke="#15161a" stroke-width="2.5" stroke-linejoin="round"/>`;
   function top(cube, mask) { // 위에서 본 그림 + 옆 색 띠
-    const n = cube.n, w = 72 / n, o = 14; let s = '<rect x="11" y="11" width="78" height="78" rx="6" fill="#2a3553"/>';
+    const n = cube.n, w = 72 / n, o = 14; let s = '<rect x="11" y="11" width="78" height="78" rx="6" fill="#15161a"/>';
     for (const q of cube.cubies) if (q.pos[1] === n - 1) {
       const x = o + (q.pos[0] + n - 1) / 2 * w, y = o + (q.pos[2] + n - 1) / 2 * w;
       s += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${w - 3}" rx="3" fill="${paint(cube, q, [0, 1, 0], mask)}"/>`;
-      const bar = (nn, X, Y, W, H) => { const c = paint(cube, q, nn, mask); if (c) s += `<rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="2.5" fill="${c}" stroke="#2a3553" stroke-width="1.5"/>`; };
+      const bar = (nn, X, Y, W, H) => { const c = paint(cube, q, nn, mask); if (c) s += `<rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="2.5" fill="${c}" stroke="#15161a" stroke-width="1.5"/>`; };
       if (q.pos[2] === n - 1) bar([0, 0, 1], x + 2, 90, w - 4, 8);
       if (q.pos[2] === 1 - n) bar([0, 0, -1], x + 2, 2, w - 4, 8);
       if (q.pos[0] === n - 1) bar([1, 0, 0], 90, y + 2, 8, w - 4);
