@@ -45,6 +45,8 @@
     colors() { return HOME_G.map(g => this.cubies.find(q => q.pos === g).c); } // 자리 순서대로 색
     solved() { const c = this.colors(); return [0, 9, 18, 27].every(i => new Set(c.slice(i, i + 9)).size === 1); }
   }
+  const cutPoly = s => { const t = (1 - s.cut) * .75; return Object.values(V).filter(p => p !== s.v).map(p => p.map((x, i) => s.v[i] + (x - s.v[i]) * t)); };
+  Pyra.prototype.kit = { HOME, info, spec, cutPoly, pitch: -79, SHOW: { all: () => 1, tc: i => i.k !== 'e', low: i => i.k !== 'e' || !i.v.includes('U') } };
   const api = { Pyra, V, HOME, HOME_G, info, spec, turn, mul, mm, dot, mid };
   if (typeof module !== 'undefined') module.exports = api; else root.PyraEngine = api;
 })(typeof window !== 'undefined' ? window : globalThis);

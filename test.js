@@ -215,13 +215,60 @@ function solveP(s) {
   if (!c.solved()) { pick(y3, d => see(d, 'B', 'e', 'BU') === see(d, 'B', 'c', 'U')) || fail('뒤집힌 수'); c.run(cs(4)[0]); }
   if (!c.solved()) fail('끝');
 }
+const scrambleS = () => Array.from({ length: 40 }, () => ['', 'y', 'y2', "y'"][Math.random() * 4 | 0] + ' ' + 'RL'[Math.random() * 2 | 0] + (Math.random() < .5 ? "'" : '')).join(' ');
 const scrambleP = () => Array.from({ length: 30 }, () => 'ULRBulrb'[Math.random() * 8 | 0] + (Math.random() < .5 ? "'" : '')).join(' ');
 
-// node test.js [개수] [2|3|4|5|p]
+/* 스큐브: 색은 상대적으로만 본다(흰 센터를 바닥에 두고 시작) */
+const { Skewb } = require('./skewb.js');
+function solveS(s) {
+  const c = new Skewb().run(s), y4 = ['', 'y', 'y2', "y'"], cs = i => COURSES.s.steps[i].cases, A = expand('[SA]');
+  const cp = d => { const e = new Skewb(); e.cubies = d.cubies.map(q => ({ ...q })); return e; };
+  const pick = ok => { for (const t of y4) { const d = cp(c).run(t); if (ok(d)) { c.run(t); return true; } } return false; };
+  const cols = (d, v) => [...v].map(f => d.see(v, f)), isW = (d, v) => cols(d, v).includes('W'), down = (d, v) => d.see(v, 'D') === 'W';
+  // 흰 층. 엔진은 R, L 회전으로 바닥 센터를 옮기지 않으므로 처음 잡는 방향만 섞기에서 정한다
+  if (c.see('D') !== 'W') fail('흰 센터가 바닥이 아님');
+  const D4 = ['DFR', 'DFL', 'DBL', 'DBR'];
+  const RING = { G: 'O', O: 'B', B: 'R', R: 'G' }; // 앞면 색 -> 오른쪽 면 색
+  let g = 0;
+  while (!D4.some(v => down(c, v))) { if (g++ > 9) fail('첫 흰 모서리'); if (pick(d => isW(d, 'UFL'))) { let k = 0; while (c.see('UFL', 'L') !== 'W') { if (k++ > 1) fail('번갈아 3번'); c.run(A); } c.run("R'"); } else c.run("R'"); }
+  // 기준: 바닥의 첫 모서리. 그 색으로 네 면의 색을 정하고, 큐브를 돌리면 같이 돌린다
+  const side = {}, r = D4.find(v => down(c, v)), fs = 'FRBL', ff = [...r].find(f => 'FB'.includes(f)), start = c.see(r, ff);
+  { let i = fs.indexOf(ff), col = start; for (let k = 0; k < 4; k++) { side[fs[(i + k) % 4]] = col; col = RING[col]; } }
+  const spin = t => { const n = { '': 0, y: 1, y2: 2, "y'": 3 }[t], o = { ...side }; for (let i = 0; i < 4; i++) side[fs[i]] = o[fs[(i + n) % 4]]; c.run(t); };
+  const good = v => down(c, v) && [...v.slice(1)].every(f => c.see(v, f) === side[f]), want = v => ['W', ...[...v.slice(1)].map(f => side[f])].sort().join();
+  g = 0; while (!D4.every(good)) {
+    if (g++ > 12) fail('흰 층'); let hit = false;
+    for (let i = 0; i < 4 && !hit; i++) {
+      for (const [v, slot, f, mv] of [['UFL', 'DFR', 'L', "R'"], ['UFR', 'DFL', 'R', 'L']]) if (cols(c, v).sort().join() === want(slot)) {
+        let k = 0; while (c.see(v, f) !== 'W') { if (k++ > 1) fail('번갈아 3번'); c.run(A); }
+        c.run(mv); if (!good(slot)) fail('흰 모서리 넣기'); hit = true; break;
+      }
+      if (!hit) spin('y');
+    }
+    if (!hit) { let k = 0; while (!(isW(c, 'DFR') && !good('DFR'))) { if (k++ > 3) fail('꺼낼 모서리'); spin('y'); } c.run("R'"); }
+  }
+  // 노란 모서리: 그림과 같은 방향으로 잡는다
+  const top = ['UFR', 'UFL', 'UBR', 'UBL'], pat = d => top.map(v => [...v].find(f => d.see(v, f) === 'Y')).join(), before = a => new Skewb().run(invert(a));
+  if (pat(c) !== 'U,U,U,U') {
+    const x = cs(1).map(x => expand(x.alg)).find(a => pick(d => pat(d) === pat(before(a)))); if (!x) fail('노란 모서리 모양'); c.run(x);
+    if (pat(c) !== 'U,U,U,U') fail('노란 모서리');
+  }
+  if (c.see('U') !== 'Y') { pick(d => d.see('B') === 'Y') || fail('노란 센터 자리'); c.run(expand(cs(2)[0].alg)); if (c.see('U') !== 'Y') fail('노란 센터'); }
+  const own = (d, f) => d.see({ F: 'DFR', R: 'DFR', B: 'DBL', L: 'DBL' }[f], f), hits = d => [...'FRBL'].filter(f => d.see(f) === own(d, f)).length;
+  g = 0; while (hits(c) < 4) {
+    if (g++ > 1) fail('옆면 센터 2번 초과'); const n = hits(c), [a, b] = cs(3).map(x => expand(x.alg));
+    if (!n) { c.run(a); if (hits(c) !== 1) fail('하나도 안 맞을 때'); continue; }
+    if (n !== 1) fail('맞은 센터 수'); pick(d => d.see('F') === own(d, 'F')); c.run(c.see('R') === own(c, 'B') ? a : b);
+    if (hits(c) !== 4) fail('옆면 센터');
+  }
+  if (!c.solved()) fail('끝');
+}
+
+// node test.js [개수] [2|3|4|5|p|s]
 const N = +process.argv[2] || 500, only = process.argv[3];
-const runs = { 2: solve2, 3: solve3, 4: s => solveBig(4, s), 5: s => solveBig(5, s), p: solveP };
-for (const n of only ? [only] : [2, 3, 4, 5, 'p']) {
+const runs = { 2: solve2, 3: solve3, 4: s => solveBig(4, s), 5: s => solveBig(5, s), p: solveP, s: solveS };
+for (const n of only ? [only] : [2, 3, 4, 5, 'p', 's']) {
   const k = n > 3 ? Math.ceil(N / 10) : N;
-  for (let i = 0; i < k; i++) { const s = n === 'p' ? scrambleP() : n > 3 ? scrambleBig(+n) : scramble(); try { runs[n](s); } catch (e) { console.error(`${n === 'p' ? '피라밍크스' : n + 'x' + n} 실패:`, e.message, '\n', s); process.exit(1); } }
-  console.log(`${n === 'p' ? '피라밍크스' : n + 'x' + n} ${k}개 모두 성공`, n == 4 ? `(특수 상황 1: ${special[1]}번, 2: ${special[2]}번)` : '');
+  for (let i = 0; i < k; i++) { const s = n === 's' ? scrambleS() : n === 'p' ? scrambleP() : n > 3 ? scrambleBig(+n) : scramble(); try { runs[n](s); } catch (e) { console.error(`${{ p: '피라밍크스', s: '스큐브' }[n] || n + 'x' + n} 실패:`, e.message, '\n', s); process.exit(1); } }
+  console.log(`${{ p: '피라밍크스', s: '스큐브' }[n] || n + 'x' + n} ${k}개 모두 성공`, n == 4 ? `(특수 상황 1: ${special[1]}번, 2: ${special[2]}번)` : '');
 }
