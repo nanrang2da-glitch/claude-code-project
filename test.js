@@ -264,11 +264,96 @@ function solveS(s) {
   if (!c.solved()) fail('끝');
 }
 
-// node test.js [개수] [2|3|4|5|p|s]
+/* 메가밍크스 */
+const MG = require('./mega.js'), { Mega, table: mTable } = MG, mInfo = MG.info, mInv = MG.invert, nbKey = (...a) => a.sort().join(' ');
+const HOLDS = (() => { // 통째로 잡는 방법 60가지: 자리 센터 배치 → 돌리는 순서
+  const out = [[]], key = seq => { const c = new Mega().run(seq.join(' ')); return c.cubies.filter(q => mInfo[q.i].k === 'o').map(q => q.at).join(); }, seen = new Set([key([])]);
+  for (const s of out) for (const t of ['y', 'w']) { const n = [...s, t], k = key(n); if (!seen.has(k)) { seen.add(k); out.push(n); } } return out.map(s => s.join(' ')); })();
+const SLOT = { U: 'T', F: 'X0', R: 'X1', L: 'X4', D: 'L0' }, TURNS = Object.keys(MG.N).flatMap(f => ['@' + f, '@' + f + "'"]);
+const sidx = {}; mInfo.forEach((x, i) => sidx[x.v + '|' + x.f] = i);
+function solveM(s) {
+  const c = new Mega().run(s), S = COURSES.m.steps, algOf = (i, j) => expand(S[i].cases[j].alg), L = i => 'L' + (i + 5) % 5, X = i => 'X' + (i + 5) % 5;
+  const cen = p => c.cubies.find(q => q.at === sidx[p + '|' + p]).c, own = f => c.cubies[sidx[f + '|' + f]].at, posOf = f => mInfo[own(f)].v;
+  const at = (v, f) => mInfo[c.cubies[sidx[v + '|' + f]].at], where = v => at(v, v.split(' ')[0]).v; // 조각 v의 색 f가 있는 자리와 면
+  const home = v => v.split(' ').every(f => at(v, f).f === posOf(f)), here = (...ps) => nbKey(...ps.map(p => SLOT[p]));
+  const hold = want => { for (const h of HOLDS) { const d = {}; c.cubies.forEach(q => { if (mInfo[q.i].k === 'o') d[q.at] = q.i; }); if (Object.entries(want).every(([p, f]) => { let i = own(f); for (const t of parse(h)) i = mTable(t)[0][i]; return mInfo[i].v === SLOT[p]; })) { c.run(h); return; } } fail('잡는 방법 없음'); };
+  // 조각을 자리로: 허용된 면만 돌리고, keep 조각은 제자리로 돌아와야 한다
+  const bring = (v, ok, free, keep = [], deep = 6) => {
+    const st = [v, ...keep].map(k => c.cubies[sidx[k + '|' + k.split(' ')[0]]].at), end = st.slice(1).join(), seen = new Set([st.join()]); let fr = [[st, []]];
+    for (let d = 0; d <= deep; d++) { for (const [p, w] of fr) if (ok(mInfo[p[0]].v) && p.slice(1).join() === end) { c.run(w.join(' ')); return true; }
+      const nx = []; if (d < deep) for (const [p, w] of fr) for (const t of free) { const to = mTable(t)[0], q = p.map(i => to[i]), k = q.join(); if (!seen.has(k)) { seen.add(k); nx.push([q, [...w, t]]); } } fr = nx; }
+    return false; };
+  const outer = () => Object.keys(MG.N).filter(p => 'XT'.includes(cen(p)[0])).flatMap(p => ['@' + p, '@' + p + "'"]), top = ['U', "U'"];
+  // 1 흰 별
+  const star = []; for (let i = 0; i < 5; i++) {
+    const v = nbKey('W', L(i)); hold({ U: 'W', F: L(i) });
+    const onF = p => p.split(' ').includes('X0');
+    if (!bring(v, onF, outer())) { if (!bring(v, p => p.split(' ').some(x => 'XT'.includes(cen(x)[0])), TURNS, star, 3)) fail('흰 별: 끼인 조각 꺼내기'); if (!bring(v, onF, outer())) fail('흰 별: 앞면으로 데려오기'); }
+    let g = 0; while (where(v) !== here('U', 'F')) { if (g++ > 4) fail('흰 별: 올리기'); c.run('F'); }
+    if (at(v, 'W').f !== 'T') c.run(algOf(0, 1)); star.push(v); if (!star.every(home)) fail('흰 별');
+  }
+  const done = [...star], check = (v, t) => { done.push(v); const b = done.find(x => !home(x)); if (b) fail(`${t}: ${b}`); };
+  // 모서리를 오른쪽 앞 위에서 넣기. d = 아래 면 색
+  const corner = (v, d, i, end) => { const f = at(v, d).f; c.run(algOf(i, f === 'X1' ? 0 : f === 'X0' ? 1 : 2)); };
+  // 2 흰 모서리, 3 둘째 줄 엣지: 흰 면을 D 자리에
+  const low = i => hold({ D: 'W', F: L(i - 1), R: L(i) });
+  for (let i = 0; i < 5; i++) { const v = nbKey('W', L(i - 1), L(i)); if (home(v)) { check(v, '흰 모서리'); continue; } let g = 0;
+    for (;;) { low(i); if (bring(v, p => p === here('U', 'F', 'R'), outer())) break; if (g++ > 1) fail('흰 모서리 꺼내기'); const p = where(v).split(' ').map(cen), k = [0, 1, 2, 3, 4].find(k => p.includes(L(k - 1)) && p.includes(L(k)) && p.includes('W')); if (k === undefined) fail('흰 모서리 위치'); low(k); c.run(expand('[T1]')); }
+    corner(v, 'W', 1); check(v, '흰 모서리'); }
+  for (let i = 0; i < 5; i++) { const v = nbKey(L(i - 1), L(i)); if (home(v)) { check(v, '둘째 줄'); continue; } let g = 0;
+    for (;;) { low(i); if (bring(v, p => p === here('U', 'F'), outer())) break; if (g++ > 1) fail('둘째 줄 꺼내기'); const p = where(v).split(' ').map(cen), k = [0, 1, 2, 3, 4].find(k => p.includes(L(k - 1)) && p.includes(L(k))); if (k === undefined) fail('둘째 줄 위치'); low(k); c.run(algOf(2, 0)); }
+    if (at(v, L(i - 1)).f === 'X0') c.run(algOf(2, 0)); else { const u = cen('T'); hold({ U: u, F: L(i), L: L(i - 1) }); if (!bring(v, p => p === here('U', 'F'), top)) fail('둘째 줄 왼쪽'); if (at(v, L(i)).f !== 'X0') fail('둘째 줄 색'); c.run(algOf(2, 1)); }
+    check(v, '둘째 줄'); }
+  // 4~7: 회색을 위로. 자리마다 [잡기, 먼저 돌리기, 단계, 종류]
+  const slot = v => { const x = v.split(' ').filter(f => f[0] === 'X').map(f => +f[1]), l = v.split(' ').filter(f => f[0] === 'L').map(f => +f[1]);
+    if (x.length === 2) { const i = (x[0] + 1) % 5 === x[1] ? x[0] : x[1]; return { F: X(i), R: X(i + 1), pre: '', i: l.length ? 5 : 6 }; }
+    if (l.length === 2) return { F: X(x[0]), pre: "F'", i: 3 };
+    return l[0] === x[0] ? { F: X(x[0]), pre: "F'", i: 4, j: 0 } : { F: X(x[0]), pre: 'F', i: 4, j: 2 }; };
+  const grip = (o, v) => { hold(o.R ? { U: 'T', F: o.F, R: o.R } : { U: 'T', F: o.F }); // 넣을 조각이 앞면에 붙어 있으면 뒤로 비켜 놓고
+    if (o.pre && v && where(v).includes('T') && where(v).includes('X0')) c.run('U2'); c.run(o.pre); };
+  const put = v => { const isC = v.split(' ').length === 3, o = slot(v); let g = 0;
+    while (!home(v)) {
+      grip(o, v); if (g++ > 3) fail('꺼내기 반복 ' + v);
+      if (!where(v).split(' ').includes('T')) { c.run(mInv(o.pre)); if (home(v)) break; const w = slot(nbKey(...where(v).split(' ').map(cen))); grip(w); c.run(algOf(w.i, w.j || 0)); continue; }
+      if (isC) { if (!bring(v, p => p === here('U', 'F', 'R'), top)) fail('윗면 모서리'); corner(v, o.i === 3 ? 'L' + (+o.F[1] + 4) % 5 : v.split(' ')[0], o.i); }
+      else { const f = o.F, ok = bring(v, p => p === here('U', 'F'), top) && at(v, f).f === 'X0';
+        if (o.i === 4) { if (!ok) { const side = o.j ? 'L' : 'R'; if (!bring(v, p => p === here('U', side), top) || at(v, f).f !== 'T') fail('윗면 엣지'); } c.run(algOf(4, o.j + (ok ? 0 : 1))); }
+        else if (ok) c.run(algOf(6, 0)); else { hold({ U: 'T', F: o.R, L: o.F }); if (!bring(v, p => p === here('U', 'F'), top) || at(v, o.R).f !== 'X0') fail('윗면 엣지 왼쪽'); c.run(algOf(6, 1)); } }
+    } check(v, S[o.i].t); };
+  const five = [0, 1, 2, 3, 4];
+  five.forEach(i => put(nbKey(X(i), L(i), L(i - 1)))); five.forEach(i => { put(nbKey(X(i), L(i))); put(nbKey(X(i), L(i - 1))); }); five.forEach(i => put(nbKey(X(i), X(i + 1), L(i)))); five.forEach(i => put(nbKey(X(i), X(i + 1))));
+  // 8 회색 별: 그림과 같은 방향으로
+  hold({ U: 'T', F: 'X0' }); const eS = five.map(i => nbKey('T', X(i))), cS = five.map(i => nbKey('T', X(i), X(i + 1)));
+  const flips = d => five.map(i => d.cubies.find(q => q.at === sidx[eS[i] + '|T']).c === 'T' ? 0 : 1).join(''), before = i => flips(new Mega().run(mInv(i)));
+  if (flips(c) !== '00000') { let ok = 0; for (const x of S[7].cases) { const a = expand(x.alg), p = before(a); for (let k = 0; k < 5 && !ok; k++) { if (flips(c) === p) { c.run(a); ok = 1; } else c.run('y'); } if (ok) break; } if (!ok || flips(c) !== '00000') fail('회색 별'); }
+  // 9 별 색: 자리 i의 조각이 센터 기준 몇 번 자리 것인지
+  const rel = list => five.map(i => { const v = list[i], q = c.cubies.find(q => q.at === sidx[v + '|' + v.split(' ')[0]]), cs = mInfo[q.i].v; return five.find(j => nbKey(...list[j].split(' ').map(cen)) === cs); });
+  const adj = p => five.find(i => p[i] === i && p[(i + 1) % 5] === (i + 1) % 5), spin = k => { for (let i = 0; i < (k + 5) % 5; i++) c.run('y'); }, solved9 = () => rel(eS).every((x, i) => x === i);
+  const MSa = expand('[MS]'), MNa = expand('[MN]'); let g = 0;
+  const turnTo = f => { for (let k = 0; k < 5; k++) { const r = f(rel(eS)); if (r !== undefined && r !== false) return r; c.run('U'); } };
+  for (;;) { if (g++ > 5) fail('별 색 반복'); let i = turnTo(p => p.every((x, k) => x === k) ? 9 : undefined); if (i === 9) break;
+    i = turnTo(adj); if (i !== undefined) { spin(i - 4); c.run(MSa); if (!solved9()) c.run(MSa); if (!solved9()) fail('나란한 둘 2번 초과'); break; }
+    i = turnTo(p => five.find(i => p[i] === i && p[(i + 2) % 5] === (i + 2) % 5 && p[(i + 1) % 5] === (i + 3) % 5)); if (i !== undefined) { spin(i - 4); c.run(MSa); if (turnTo(adj) === undefined) fail('떨어진 둘'); continue; }
+    c.run(MSa); }
+  // 10 모서리 자리: 고를 수 있는 것 중 아무거나
+  const any = a => a[Math.random() * a.length | 0], cor = () => rel(cS), fin = () => cor().every((x, i) => x === i); g = 0;
+  while (!fin()) { if (g++ > 4) fail('모서리 자리 반복'); const p = cor(), a = adj(p);
+    if (a !== undefined) { spin(a - 3); c.run(MNa); if (!fin()) c.run(MNa); if (!fin()) fail('모서리 나란한 둘 2번 초과'); break; }
+    const one = five.filter(i => p[i] === i);
+    if (one.length) { spin(any(one) - 4); c.run(MNa); if (adj(cor()) === undefined) c.run(MNa); if (adj(cor()) === undefined) { spin(1); c.run(MNa); } continue; }
+    const i = any(five), h = p[i], st = five.find(k => [k, (k + 1) % 5, (k + 2) % 5].includes(i) && [k, (k + 1) % 5, (k + 2) % 5].includes(h)); spin(st); const e = (h - st + 5) % 5; c.run(MNa); if (cor()[e] !== e) c.run(MNa); if (cor()[e] !== e) fail('집으로 보내기'); }
+  // 11 모서리 돌리기
+  const MDa = expand('[MD]'), gray = () => c.cubies.find(q => q.at === sidx[cS[0] + '|T']).c === 'T'; if (!eS.every(home)) fail('별이 풀림');
+  for (let k = 0; k < 5; k++) { if (!gray()) { const f = c.cubies.find(q => q.at === sidx[cS[0] + '|X0']).c === 'T' ? 0 : 1; c.run(algOf(10, f)); if (!gray()) fail('모서리 돌리기'); } c.run('U'); }
+  if (!c.solved()) fail('끝');
+}
+const scrambleM = () => Array.from({ length: 80 }, () => TURNS[Math.random() * TURNS.length | 0]).join(' ');
+
+// node test.js [개수] [2|3|4|5|p|s|m]
 const N = +process.argv[2] || 500, only = process.argv[3];
-const runs = { 2: solve2, 3: solve3, 4: s => solveBig(4, s), 5: s => solveBig(5, s), p: solveP, s: solveS };
-for (const n of only ? [only] : [2, 3, 4, 5, 'p', 's']) {
-  const k = n > 3 ? Math.ceil(N / 10) : N;
-  for (let i = 0; i < k; i++) { const s = n === 's' ? scrambleS() : n === 'p' ? scrambleP() : n > 3 ? scrambleBig(+n) : scramble(); try { runs[n](s); } catch (e) { console.error(`${{ p: '피라밍크스', s: '스큐브' }[n] || n + 'x' + n} 실패:`, e.message, '\n', s); process.exit(1); } }
-  console.log(`${{ p: '피라밍크스', s: '스큐브' }[n] || n + 'x' + n} ${k}개 모두 성공`, n == 4 ? `(특수 상황 1: ${special[1]}번, 2: ${special[2]}번)` : '');
+const runs = { 2: solve2, 3: solve3, 4: s => solveBig(4, s), 5: s => solveBig(5, s), p: solveP, s: solveS, m: solveM };
+for (const n of only ? [only] : [2, 3, 4, 5, 'p', 's', 'm']) {
+  const k = n > 3 || n === 'm' ? Math.ceil(N / 10) : N;
+  for (let i = 0; i < k; i++) { const s = n === 'm' ? scrambleM() : n === 's' ? scrambleS() : n === 'p' ? scrambleP() : n > 3 ? scrambleBig(+n) : scramble(); try { runs[n](s); } catch (e) { console.error(`${{ p: '피라밍크스', s: '스큐브', m: '메가밍크스' }[n] || n + 'x' + n} 실패:`, e.message, '\n', s); process.exit(1); } }
+  console.log(`${{ p: '피라밍크스', s: '스큐브', m: '메가밍크스' }[n] || n + 'x' + n} ${k}개 모두 성공`, n == 4 ? `(특수 상황 1: ${special[1]}번, 2: ${special[2]}번)` : '');
 }

@@ -1,4 +1,4 @@
-/* 피라밍크스와 스큐브 3D 그림. 볼록한 두 덩어리(도는 쪽, 가만히 있는 쪽)를 뒤에서부터 SVG로 그린다. */
+/* 피라밍크스, 스큐브, 메가밍크스 3D 그림. 볼록한 두 덩어리(도는 쪽, 가만히 있는 쪽)를 뒤에서부터 SVG로 그린다. */
 (function () {
   const { Pyra, turn, mul, mm, dot, mid } = PyraEngine, { Skewb, h } = SkewbEngine;
   const HEX = { ...Cube3D.HEX }, DARK = '#15161a', EYE = 7;
@@ -9,7 +9,7 @@
     return mm([[1, 0, 0], [0, C, S], [0, -S, C]], [[c, 0, s], [0, 1, 0], [-s, 0, c]]);
   }
   function paint(st, mask, yaw, pitch, s, deg) {
-    const { HOME, info, SHOW, cutPoly } = st.kit, cam = camera(yaw, pitch), spin = s && mm(cam, turn(s.v, deg)), out = { still: '', move: '' };
+    const { HOME, info, SHOW, cutPoly, COL = HEX, off = HEX.x } = st.kit, cam = camera(yaw, pitch), spin = s && mm(cam, turn(s.v, deg)), out = { still: '', move: '' };
     const flat = ps => ps.map(([x, y, z]) => { const k = 52 * EYE / (EYE - z); return (50 + x * k).toFixed(2) + ',' + (50 - y * k).toFixed(2); }).join(' ');
     const seen = (n, p) => dot(n, sub([0, 0, EYE], p)) > 0;
     const poly = (ps, c, w) => `<polygon points="${flat(ps)}" fill="${c}" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
@@ -22,7 +22,7 @@
       const on = s && st.hits(q, s), M = mm(on ? spin : cam, q.m), ps = HOME[q.i][1].map(p => mul(M, p)), g = mid(ps);
       let n = cross(sub(ps[1], ps[0]), sub(ps[2], ps[0])); const o = mul(on ? spin : cam, [0, 0, 0]); if (dot(n, sub(g, o)) < 0) n = n.map(v => -v);
       if (!seen(n, g)) continue;
-      out[on ? 'move' : 'still'] += poly(ps, DARK, .6) + poly(ps.map(p => lerp(p, g, .2)), HEX[SHOW[mask || 'all'](info[q.i]) ? q.c : 'x'], 1.6);
+      out[on ? 'move' : 'still'] += poly(ps, DARK, .6) + poly(ps.map(p => lerp(p, g, HOME.length > 99 ? .13 : .2)), SHOW[mask || 'all'](info[q.i]) ? COL[q.c] : off, HOME.length > 99 ? .5 : 1.6);
     }
     const front = s && dot(mul(cam, s.v), [0, 0, EYE]) > s.cut; // 눈이 도는 쪽에 있으면 도는 쪽을 나중에
     return `<svg viewBox="0 0 100 100" aria-hidden="true">${front ? out.still + out.move : out.move + out.still}</svg>`;
@@ -64,5 +64,5 @@
     });
     return `<svg viewBox="0 0 100 100" aria-hidden="true">${out}</svg>`;
   }
-  window.Pyra3D = { SolidView, flat, solid: (c, mask, yaw) => paint(c, mask, yaw, -30).replace('0 0 100 100', '-6 -6 112 112'), skewbLogo: () => paint(new Skewb(), 'all', -40, -30).replace('0 0 100 100', '-6 -6 112 112'), pic: (c, mask) => paint(c, mask, 0, -81).replace('0 0 100 100', '3 -1 94 78'), logo: () => paint(new Pyra(), 'all', -48, -26) };
+  window.Pyra3D = { SolidView, flat, over: (c, mask) => paint(c, mask, 0, -89.9).replace('0 0 100 100', '-6 -6 112 112'), megaLogo: () => paint(new MegaEngine.Mega(), 'all', -36, -30).replace('0 0 100 100', '-6 -6 112 112'), solid: (c, mask, yaw) => paint(c, mask, yaw, -30).replace('0 0 100 100', '-6 -6 112 112'), skewbLogo: () => paint(new Skewb(), 'all', -40, -30).replace('0 0 100 100', '-6 -6 112 112'), pic: (c, mask) => paint(c, mask, 0, -81).replace('0 0 100 100', '3 -1 94 78'), logo: () => paint(new Pyra(), 'all', -48, -26) };
 })();
