@@ -1,9 +1,10 @@
+@font-face{font-family:Jua;src:url(fonts/jua.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1b1c21);--ink:light-dark(#17181c,#f6f4ec);--soft:light-dark(#5b5e66,#b9bbc2);--line:light-dark(#d9d9d4,#3c3e46);--panel:light-dark(#fff,#26282f);
 --hero:light-dark(#ffd60a,#3a3205);--key:light-dark(#17181c,#ffd60a);--onkey:light-dark(#fff,#17181c);--pick:light-dark(#fff3b0,#4a400a);--card:light-dark(#f4f3ee,#26282f);
 --r:light-dark(#ffe0c2,#5a2f0c);--l:light-dark(#ffd3d3,#5c1d1f);--u:light-dark(#d5e5ff,#17386e);--f:light-dark(#cfeed8,#124a26);--y:light-dark(#e6e4dc,#44464f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
 h1,h2,h3,.logo,nav,button,.btn,.w{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400}
 h1,h2,h3,p,ol{margin:0}h1{font-size:clamp(32px,5vw,50px);line-height:1.12}h2{font-size:28px;line-height:1.2}h3{font-size:21px;line-height:1.3}
 a{color:inherit}button{font-size:18px;color:inherit;cursor:pointer;touch-action:manipulation}
@@ -52,6 +53,7 @@ ol{padding-left:1.4em}li{margin:4px 0}
 .pad{display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:8px}.pad .w{cursor:pointer;width:100%}
 .msg{min-height:1.6em;font-weight:700}
 footer{padding:22px max(16px,4vw);background:#17181c;color:#ddd;font-size:15px}
+@media(min-width:761px) and (max-width:1080px){.cube3d{--size:clamp(180px,24vw,250px)}}
 @media(max-width:760px){.two,.play.two{grid-template-columns:minmax(0,1fr)}.cube3d{--size:min(190px,48vw);height:calc(var(--size)*1.55)}.list a{grid-template-columns:1fr auto}.list a>span{grid-column:1/-1;grid-row:2}.w{min-width:60px}header nav{order:3;width:100%}.stack{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:400px){.w{min-width:56px;font-size:18px;padding-inline:4px}}
 @media print{header,.play,.hero,footer{display:none}}

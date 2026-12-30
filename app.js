@@ -153,4 +153,6 @@ function route() {
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route); route();
+// 홈 화면 앱: 인터넷 없이도 열리게
+if ('serviceWorker' in navigator && /(^localhost|\.github\.io)$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
